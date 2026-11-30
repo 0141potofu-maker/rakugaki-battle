@@ -225,7 +225,7 @@
   function showMoves() {
     const a = arts.get(me);
     if (!a || a.sp === undefined) return;
-    toast('ひっさつ: ' + COLOR_NAMES[a.sp] + '(Xボタン)  /  つうじょう: ' + COLOR_NAMES[a.nm] + '(Zボタン)', 4500);
+    toast('ひっさつ: ' + COLOR_NAMES[a.sp] + '(Xボタン)  /  つうじょう: ' + COLOR_NAMES[a.nm] + '(Zボタン)  /  つよ: ' + COLOR_NAMES[a.st === undefined ? a.sp : a.st] + '(Cボタン)', 5500);
   }
 
   // ---------- お絵描き画面とのやりとり ----------
@@ -352,9 +352,9 @@
   }
 
   // ---------- 入力 ----------
-  const input = { l: 0, r: 0, j: 0, a: 0, b: 0 };
+    const input = { l: 0, r: 0, j: 0, a: 0, b: 0, c: 0 };
   function sendInput() {
-    const s = JSON.stringify({ t: 'input', l: input.l, r: input.r, j: input.j, a: input.a, b: input.b });
+    const s = JSON.stringify({ t: 'input', l: input.l, r: input.r, j: input.j, a: input.a, b: input.b, c: input.c });
     if (s !== sentInput && ws && ws.readyState === 1) {
       ws.send(s);
       sentInput = s;
@@ -367,6 +367,7 @@
     ArrowUp: 'j', KeyW: 'j', Space: 'j',
     KeyZ: 'a', KeyJ: 'a', // こうげき
     KeyX: 'b', KeyK: 'b', // ひっさつ(あとで使う)
+    KeyC: 'c', KeyL: 'c', // つよこうげき
   };
   window.addEventListener('keydown', (e) => {
     const k = KEYMAP[e.code];
@@ -383,7 +384,7 @@
     sendInput();
   });
   window.addEventListener('blur', () => {
-    input.l = input.r = input.j = input.a = input.b = 0;
+     input.l = input.r = input.j = input.a = input.b = input.c = 0;
     sendInput();
   });
 
@@ -404,7 +405,50 @@
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => b.addEventListener(n, up));
   });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
-
+  
+  // つよこうげきボタン(タッチ操作用)。「こうげき」ボタンの、ひとつ上に出す(形は「こうげき」ボタンをまねる)
+  const btnA = document.querySelector('[data-k="a"]');
+  if (btnA && btnA.parentElement) {
+    const btnC = btnA.cloneNode(false); // 中の文字はコピーしない
+    btnC.dataset.k = 'c';
+    btnC.textContent = 'つよ';
+    btnC.setAttribute('aria-label', 'つよこうげき');
+    btnC.style.position = 'fixed';
+    btnC.style.right = 'auto';
+    btnC.style.bottom = 'auto';
+    btnC.style.margin = '0';
+    btnC.style.transform = 'none';
+    btnC.style.display = 'none';
+    btnA.parentElement.appendChild(btnC);
+    // 押したとき(ほかのボタンと同じしくみ)
+    btnC.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      btnC.setPointerCapture(e.pointerId);
+      btnC.classList.add('on');
+      input.c = 1;
+      sendInput();
+    });
+    const upC = () => {
+      btnC.classList.remove('on');
+      input.c = 0;
+      sendInput();
+    };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => btnC.addEventListener(n, upC));
+    // 場所: 「こうげき」ボタンの、ひとつ上(画面の大きさがかわっても、合わせる)
+    const placeC = () => {
+      const r = btnA.getBoundingClientRect();
+      if (!r.width || !r.height) { btnC.style.display = 'none'; return; }
+      btnC.style.display = '';
+      btnC.style.width = r.width + 'px';
+      btnC.style.height = r.height + 'px';
+      btnC.style.left = r.left + 'px';
+      btnC.style.top = Math.max(4, r.top - r.height - 10) + 'px';
+    };
+    placeC();
+    window.addEventListener('resize', placeC);
+    setInterval(placeC, 500);
+  }
+  
   // ---------- 招待リンク ----------
   async function invite() {
     const url = location.href;
