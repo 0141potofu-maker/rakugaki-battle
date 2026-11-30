@@ -284,7 +284,7 @@
         DrawPad.close();
         setStatus('この部屋は満員です(最大4人)。');
       } else if (m.t === 'art') {
-        arts.set(m.s, { rig: Rig.load(m.rig), w: m.w, h: m.h, sp: m.sp, nm: m.nm });
+        arts.set(m.s, { rig: Rig.load(m.rig), w: m.w, h: m.h, sp: m.sp, nm: m.nm, st: m.st });
         if (m.s === me && phase === 'play') showMoves();
       } else if (m.t === 'roster') {
         const prevPhase = phase;
