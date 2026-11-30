@@ -272,7 +272,9 @@
     const order = counts.map((_, i) => i).sort((a, b) => counts[b] - counts[a] || a - b);
     const sp = order[0];
     const nm = counts[order[1]] > 0 ? order[1] : order[0];
-    $('dp-mv').innerHTML = `ひっさつ <b>${PALETTE[sp].name}(${ELEMS[sp]})</b> / つうじょう <b>${PALETTE[nm].name}(${ELEMS[nm]})</b>`;
+    const st = counts[order[2]] > 0 ? order[2] : order[0]; // 強攻撃: 3番目に多い色(なければ1番目)
+    const GROUPS = ['暖色', '寒色', '暖色', '無彩色', '無彩色', '無彩色', '暖色', '寒色', '寒色', '寒色'];
+    $('dp-mv').innerHTML = `ひっさつ <b>${PALETTE[sp].name}(${ELEMS[sp]})</b> / つうじょう <b>${PALETTE[nm].name}(${ELEMS[nm]})</b> / つよ <b>${PALETTE[st].name}(${GROUPS[st]})</b>`;
     $('dp-pct').textContent = order
       .filter((i) => counts[i] > 0)
       .slice(0, 4)
