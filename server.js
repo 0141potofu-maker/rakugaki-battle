@@ -104,6 +104,7 @@ function applyBody(p) {
   const order = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].sort((x, y) => p.colors[y] - p.colors[x] || x - y);
   p.colSp = order[0];
   p.colNm = p.colors[order[1]] > 0 ? order[1] : order[0];
+  p.colSt = p.colors[order[2]] > 0 ? order[2] : order[0]; // 強攻撃: 3番目に多い色(なければ1番目)
 }
 
 function resetFighter(p) {
@@ -827,7 +828,51 @@ const MOVES = {
     },
   },
 };
+// ===== 強攻撃(3番目に多い色。色のなかまで、技がかわる) =====
+// 無彩色(白・灰・黒)=A / 暖色(赤・橙・黄)=W / 寒色(青・水・緑・紫)=C
+const STRONG_GROUP = ['W', 'C', 'W', 'A', 'A', 'A', 'W', 'C', 'C', 'C']; // 色の番号 → なかま
+const STRONG = {
+  // 無彩色・地上: キック
+  tAg: melee({
+    style: 'kick', total: 40, startup: 9, active: 7, r: 'f',
+    shape: (p, R) => circ(frontX(p, R * 0.6), p.y - p.bh * 0.25, R * 1.15), hit: H(12, 340, 12, 38),
+  }),
+  // 無彩色・空中: 回転攻撃
+  tAa: melee({
+    style: 'spin', total: 42, startup: 6, active: 20, r: 'hf',
+    shape: (p, R) => circ(p.x, p.y - p.bh / 2, Math.max(p.bw, p.bh) / 2 + R * 0.7),
+    hit: H(11, 330, 12, 50), opt: { away: true },
+  }),
+  // 暖色・地上: 少し進みながらパンチ
+  tWg: melee({
+    style: 'punch', total: 38, startup: 7, active: 8, r: 'h',
+    ctl: (p, t) => (t > 5 && t <= 15 ? { vx: p.f * 300 } : null),
+    shape: (p, R) => circ(frontX(p, R * 0.6), midY(p), R * 1.15), hit: H(12, 340, 12, 35),
+  }),
+  // 暖色・空中: 前にキック
+  tWa: melee({
+    style: 'kick', total: 38, startup: 7, active: 9, r: 'f',
+    shape: (p, R) => circ(frontX(p, R * 0.6), p.y - p.bh * 0.35, R * 1.15), hit: H(12, 340, 12, 30),
+  }),
+  // 寒色・地上: サマーソルトキック(うしろに宙返りしながら、前から上を蹴りあげる)
+  tCg: melee({
+    style: 'flip', total: 44, lockJump: true, startup: 5, active: 10, r: 'f',
+    ctl: (p, t) => (t <= 4 ? { vx: 0 } : t <= 14 ? { vx: -p.f * 120, vy: -620 } : null),
+    shape: (p, R) => circ(frontX(p, R * 0.3), p.y - p.bh * 0.9, R * 1.2), hit: H(11, 330, 12, 80),
+  }),
+  // 寒色・空中: 上にフックのパンチ
+  tCa: melee({
+    style: 'upper', total: 36, startup: 6, active: 8, r: 'h',
+    shape: (p, R) => circ(frontX(p, R * 0.2), p.y - p.bh * 0.95, R * 1.15), hit: H(11, 330, 12, 80),
+  }),
+};
 
+// 強攻撃を始める(3番目に多い色のなかまで、技がきまる)
+function startStrong(p) {
+  const col = p.colSt;
+  const key = 't' + (STRONG_GROUP[col] || 'A') + (p.g ? 'g' : 'a');
+  p.atk = { mv: STRONG[key], t: 0, hit: [], col, key, d: {}, end: 0 };
+}
 // 技のアニメーション用: 今の動きの名前と、その動きの中での進みぐあい(溜めのある技は、溜めと攻撃を別々に数える)
 function animOf(a) {
   const mv = a.mv;
@@ -960,11 +1005,13 @@ function step(p, occ, env) {
   const pJ = i.j && !p.prevJ;
   const pA = i.a && !p.prevA;
   const pB = i.b && !p.prevB;
+  const pC = i.c && !p.prevC; // 強攻撃ボタン
   p.prevL = !!i.l;
   p.prevR = !!i.r;
   p.prevJ = !!i.j;
   p.prevA = !!i.a;
   p.prevB = !!i.b;
+  p.prevC = !!i.c;
   if (p.cd > 0) p.cd--;
   if (p.inv > 0) p.inv--;
   if (p.buff > 0) p.buff--;
@@ -980,6 +1027,7 @@ function step(p, occ, env) {
   // 技を始める(のけぞり中はできない)。必殺ボタンが優先
   if (!stunned && !p.atk) {
     if (pB) startAttack(p, true);
+    else if (pC) startStrong(p);
     else if (pA) startAttack(p, false);
   }
 
@@ -1130,7 +1178,7 @@ function checkRematch(r) {
 }
 
 function artMsg(p) {
-  return { t: 'art', s: p.slot, rig: p.rig, w: p.bw, h: p.bh, sp: p.colSp, nm: p.colNm };
+  return { t: 'art', s: p.slot, rig: p.rig, w: p.bw, h: p.bh, sp: p.colSp, nm: p.colNm, st: p.colSt };
 }
 
 // 届いた絵のデータを確認して、安全な形にそろえる
@@ -1214,7 +1262,7 @@ wss.on('connection', (ws) => {
       return;
 
     } else if (m.t === 'input') {
-      player.input = { l: m.l ? 1 : 0, r: m.r ? 1 : 0, j: m.j ? 1 : 0, a: m.a ? 1 : 0, b: m.b ? 1 : 0 };
+      player.input = { l: m.l ? 1 : 0, r: m.r ? 1 : 0, j: m.j ? 1 : 0, a: m.a ? 1 : 0, b: m.b ? 1 : 0, c: m.c ? 1 : 0 };
 
     } else if (m.t === 'art') {
       // 描いた絵を受け取る
