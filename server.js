@@ -813,14 +813,19 @@ const MOVES = {
       }
     },
   },
-  // 必殺・空中: 上に瞬間移動
+  // 必殺・空中: 上に瞬間移動(発動までに左右ボタンを押していたら、そのほうへ斜めに)
   psa: {
-    style: 'up', total: 30, lockJump: true,
-    ctl: (p, t) => (t <= 12 ? { vx: 0, vy: 0 } : null),
+    style: 'up', total: 42, lockJump: true,
+    ctl: (p, t) => (t <= 24 ? { vx: 0, vy: 0 } : null),
     act(p, t, fx) {
-      if (t === 8) {
+      const d = p.atk.d;
+      const hold = (p.input.r ? 1 : 0) - (p.input.l ? 1 : 0);
+      if (hold) { d.dir = hold; d.dirT = t; } // 押した向きを覚える
+      if (t === 20) {
+        const dir = d.dir && t - d.dirT <= 6 ? d.dir : 0; // 発動の直前6フレーム(0.1秒)以内に押していたら、そのほうへ
         fx.show(circ(p.x, p.y - p.bh * 0.5, Math.max(p.bw, p.bh) * 0.6 + 14)); // 消えるところ
         p.y = Math.max(BLAST.top + 500, p.y - 540);                              // 上へ
+        if (dir) p.x = Math.max(-BLAST.x + 200, Math.min(BLAST.x - 200, p.x + dir * 400)); // 左右ボタンのほうへ(斜め)
         p.vy = 0;
         p.inv = Math.max(p.inv, 14);
         fx.show(circ(p.x, p.y - p.bh * 0.5, Math.max(p.bw, p.bh) * 0.6 + 14));   // 現れるところ
