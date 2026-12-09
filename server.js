@@ -879,7 +879,7 @@ Object.assign(MOVES, {
     ctl: (p, t) => {
       const d = p.atk.d;
       if (d.dive) return d.landed ? { vx: 0, vy: 0 } : { vx: 0, vy: 1500 };
-      return t <= 6 ? { vx: 0, vy: 0 } : t <= 24 ? { vx: p.f * 500, vy: -1500 } : t <= 60 ? { vx: 0, vy: 0 } : null;
+      return t <= 6 ? { vx: 0, vy: 0 } : t <= 24 ? { vx: p.f * 850, vy: -1200} : t <= 60 ? { vx: 0, vy: 0 } : null;
     },
     act(p, t, fx) {
       const a = p.atk;
