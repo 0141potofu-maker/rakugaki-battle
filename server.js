@@ -30,7 +30,7 @@ const STOCKS = 3;           // 残機
 const RESPAWN_FRAMES = 90;  // 撃墜されてから復活するまで(1.5秒)
 const INV_FRAMES = 150;     // 復活してからの無敵(2.5秒)
 const BUFF_FRAMES = 1200;   // 水色の強化の長さ(20秒)
-const NCOLORS = 10;         // ペンの色の数(赤 青 黄 白 黒 灰 橙 水 緑 紫)
+const NCOLORS = 13;         // ペンの色の数(赤 青 黄 白 黒 灰 橙 水 緑 紫 茶 桃 黄緑)
 
 // ---------- プレイヤー ----------
 function makePlayer(slot) {
@@ -101,7 +101,7 @@ function applyBody(p) {
   p.footR = fa ? limbR(fa) : 18;
 
   // いちばん多い色が必殺技、2番目に多い色が通常攻撃(同じ数なら 赤→青→黄→白→黒 の順)
-  const order = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].sort((x, y) => p.colors[y] - p.colors[x] || x - y);
+  const order = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].sort((x, y) => p.colors[y] - p.colors[x] || x - y);
   p.colSp = order[0];
   p.colNm = p.colors[order[1]] > 0 ? order[1] : order[0];
   p.colSt = p.colors[order[2]] > 0 ? order[2] : order[0]; // 強攻撃: 3番目に多い色(なければ1番目)
@@ -237,6 +237,7 @@ function tryCounter(att, q, hx, events) {
 // h = {dmg, bkb(基本の強さ), kbg(ダメージによる増え方), ang(角度。上が正、下が負)}
 function applyHit(att, tgt, hx, hy, h, events, o) {
   tgt.dmg = Math.min(999, tgt.dmg + h.dmg);
+  if (h.heal && att && att.slot !== undefined) att.dmg = Math.max(0, att.dmg - h.heal); // 当たると回復する技(桃色)
   const kb = Math.min(1800, h.bkb + tgt.dmg * h.kbg * (100 / tgt.weight)); // ダメージが多いほど、軽いほど飛ぶ
   const ang = (h.ang * Math.PI) / 180;
   if (o.carry) {
@@ -265,7 +266,7 @@ function applyHit(att, tgt, hx, hy, h, events, o) {
 
 // ---------- 技 ----------
 // 技の名前は「色 + 通常n/必殺s + 地上g/空中a」。例: rng=赤の通常・地上、ksa=黒の必殺・空中
-const COLOR_KEYS = ['r', 'b', 'y', 'w', 'k', 'g', 'o', 'c', 'e', 'p']; // 赤 青 黄 白 黒 灰 橙 水 緑 紫
+const COLOR_KEYS = ['r', 'b', 'y', 'w', 'k', 'g', 'o', 'c', 'e', 'p', 'u', 'q', 'z']; // 赤 青 黄 白 黒 灰 橙 水 緑 紫 茶 桃 黄緑
 const H = (dmg, bkb, kbg, ang) => ({ dmg, bkb, kbg, ang });
 const JAB = H(1, 70, 0, 25); // 連続ヒットの、1発ごとの弱い当たり
 
@@ -833,9 +834,153 @@ const MOVES = {
     },
   },
 };
+
+// ===== 和色(茶・桃・黄緑) =====
+const GAS_HIT = H(1, 0, 0, 0); // ガスの弱いダメージ(1%)
+const withHeal = (h, n) => Object.assign({}, h, { heal: n }); // 当たると、うった人が n% 回復する
+Object.assign(MOVES, {
+  // ===== 茶(根っこ) =====
+  // 通常・地上: タネを飛ばす。当たったら、根っこがはえる
+  ung: {
+    style: 'shoot', total: 34,
+    act(p, t, fx) {
+      if (t === 10) {
+        const R = pickR(p, 'h');
+        addHz(fx, p, { k: 'seed', x: frontX(p, R * 0.5), y: midY(p), vx: p.f * 520, r: R * 0.4 + 8, life: 60, hit: {}, dmg: H(4, 200, 5, 40), root: { w: 70, h: 220, dmg: H(7, 320, 9, 80) } });
+      }
+    },
+  },
+  // 通常・空中: 下にタネを飛ばす。地面から、根っこがはえる
+  una: {
+    style: 'shootdown', total: 36,
+    act(p, t, fx) {
+      if (t === 9) {
+        const R = pickR(p, 'h');
+        addHz(fx, p, { k: 'seed', x: p.x, y: p.y - p.bh * 0.2, vy: 700, r: R * 0.4 + 8, life: 70, dmg: H(3, 150, 4, -60), root: { w: 70, h: 220, dmg: H(7, 320, 9, 80) } });
+      }
+    },
+  },
+  // 必殺・地上: 左右から、根っこがはえてくる(外がわから、中へ)
+  usg: {
+    style: 'charge', total: 60,
+    act(p, t, fx) {
+      const wave = t === 12 ? 360 : t === 20 ? 230 : t === 28 ? 100 : 0;
+      if (wave) {
+        for (const side of [-1, 1]) {
+          spawnRoot(fx.env.hz, p.slot, p.atk.col, p.x + side * (p.bw / 2 + wave), { w: 70, h: 210, life: 34, dmg: H(9, 330, 11, 80) });
+        }
+      }
+    },
+  },
+  // 必殺・空中: 上に上昇。上昇したあと、もう一度ボタンを押すと、急降下して、大きな根っこをはやす
+  usa: {
+    style: 'up', total: 100, lockJump: true,
+    animOf: (a, t) => (a.d.dive ? { ms: 'dive', at: t - a.d.diveT, tt: 30 } : { ms: 'up', at: Math.min(t, 28), tt: 28 }),
+    ctl: (p, t) => {
+      const d = p.atk.d;
+      if (d.dive) return d.landed ? { vx: 0, vy: 0 } : { vx: 0, vy: 1500 };
+      return t <= 6 ? { vx: 0, vy: 0 } : t <= 24 ? { vx: 0, vy: -760 } : t <= 60 ? { vx: 0, vy: 0 } : null;
+    },
+    act(p, t, fx) {
+      const a = p.atk;
+      const d = a.d;
+      const press = p.input.b && !d.prevB; // ひっさつボタンを、もう一度押した
+      d.prevB = p.input.b ? 1 : 0;
+      if (t === 1) { d.prevB = 1; return; } // 技を出したときのボタンは、数えない
+      if (!d.dive && t > 10 && t <= 60 && press) { d.dive = true; d.diveT = t; }
+      if (d.dive && !d.landed) {
+        const R = pickR(p, 'hf');
+        fx.hit('d', circ(p.x, p.y - p.bh * 0.35, R * 0.8 + p.bh * 0.3), H(10, 260, 9, -70), { away: true });
+        if (p.g) {
+          d.landed = true; // 着地したら、大きな根っこ
+          spawnRoot(fx.env.hz, p.slot, a.col, p.x, { w: 170, h: 330, life: 44, dmg: H(14, 400, 12, 80) });
+          a.end = t + 20;
+        } else if (t - d.diveT > 35) {
+          a.end = t + 1; // 地面がないときは、あきらめる
+        }
+      }
+    },
+  },
+
+  // ===== 桃 =====
+  // 通常・地上: 真上にパンチ
+  qng: melee({
+    style: 'upper', total: 30, startup: 6, active: 8, r: 'h',
+    shape: (p, R) => circ(p.x + p.f * R * 0.3, p.y - p.bh - R * 0.6, R * 1.1), hit: H(10, 320, 11, 85),
+  }),
+  // 通常・空中: 連続ヒットの回転攻撃。最後の一撃が当たると、1%回復
+  qna: {
+    style: 'spin', total: 46, lockJump: true,
+    ctl: (p, t) => (t <= 30 ? { vx: 0, vy: 0 } : null),
+    act(p, t, fx) {
+      const R = pickR(p, 'hf');
+      const shape = circ(p.x, p.y - p.bh / 2, Math.max(p.bw, p.bh) / 2 + R * 0.6);
+      if (t > 6 && t <= 26 && (t - 7) % 4 === 0) fx.hit('m' + t, shape, JAB, { carry: { vx: 0, vy: 0 } });
+      if (t >= 27 && t <= 31) fx.hit('fin', shape, withHeal(H(3, 280, 8, 50), 1), { away: true });
+    },
+  },
+  // 必殺・地上: 前にピンクの星。当たると、1%回復
+  qsg: {
+    style: 'shoot', total: 44,
+    act(p, t, fx) {
+      if (t === 10) {
+        const R = pickR(p, 'h');
+        addHz(fx, p, { k: 'star', x: frontX(p, R * 0.5), y: midY(p), vx: p.f * 560, r: R * 0.55 + 10, life: 70, dmg: withHeal(H(8, 260, 9, 30), 1) });
+      }
+    },
+  },
+  // 必殺・空中: 爆発して上昇(着地するまで2回使える)
+  qsa: {
+    style: 'up', total: 40, lockJump: true,
+    ctl: (p, t) => (t <= 6 ? { vx: 0, vy: 0 } : t <= 14 ? { vx: 0, vy: -900 } : null),
+    act(p, t, fx) {
+      if (inWin(t, 6, 8)) {
+        const R = pickR(p, 'hf');
+        fx.hit('b', circ(p.x, p.y - p.bh / 2, Math.max(p.bw, p.bh) / 2 + R + 40), H(10, 360, 11, 70), { away: true });
+      }
+    },
+  },
+
+  // ===== 黄緑(ガス) =====
+  // 通常・地上: ガスを、ゆっくり前に飛ばす
+  zng: {
+    style: 'shoot', total: 40,
+    act(p, t, fx) {
+      if (t === 10) {
+        addHz(fx, p, { k: 'gas', x: frontX(p, 30), y: midY(p), vx: p.f * 170, r: 55, life: 100, every: 12, dmg: GAS_HIT });
+      }
+    },
+  },
+  // 通常・空中: メテオ効果のあるパンチ
+  zna: melee({
+    style: 'shootdown', total: 32, startup: 9, active: 9, r: 'h',
+    shape: (p, R) => circ(frontX(p, R * 0.3), p.y - p.bh * 0.15, R * 1.05), hit: H(10, 240, 8, -75),
+  }),
+  // 必殺・地上: ガスを発生させる(数秒、その場にとどまる)
+  zsg: {
+    style: 'charge', total: 50,
+    act(p, t, fx) {
+      if (t === 14) {
+        addHz(fx, p, { k: 'gas', x: p.x + p.f * 90, y: p.y - 50, r: 140, life: 240, every: 20, dmg: GAS_HIT });
+      }
+    },
+  },
+  // 必殺・空中: ガスを出しながら、斜め上に上昇
+  zsa: {
+    style: 'dash', total: 44, lockJump: true,
+    ctl: (p, t) => (t <= 5 ? { vx: 0, vy: 0 } : t <= 26 ? { vx: p.f * 480, vy: -480 } : null),
+    act(p, t, fx) {
+      if (t >= 8 && t <= 28 && (t - 8) % 4 === 0) {
+        addHz(fx, p, { k: 'gas', x: p.x, y: p.y - p.bh * 0.4, r: 60, life: 110, every: 20, dmg: GAS_HIT });
+      }
+      if (t === 27) { p.vx *= 0.4; p.vy *= 0.4; }
+    },
+  },
+});
+
 // ===== 強攻撃(3番目に多い色。色のなかまで、技がかわる) =====
 // 無彩色(白・灰・黒)=A / 暖色(赤・橙・黄)=W / 寒色(青・水・緑・紫)=C
-const STRONG_GROUP = ['W', 'C', 'W', 'A', 'A', 'A', 'W', 'C', 'C', 'C']; // 色の番号 → なかま
+const STRONG_GROUP = ['W', 'C', 'W', 'A', 'A', 'A', 'W', 'C', 'C', 'C', 'J', 'J', 'J']; // 色の番号 → なかま
 const STRONG = {
   // 無彩色・地上: キック
   tAg: melee({
@@ -872,6 +1017,19 @@ const STRONG = {
   }),
 };
 
+// 和色(茶・桃・黄緑)の強攻撃
+// 和色・地上: スライディング
+STRONG.tJg = melee({
+  style: 'slide', total: 36, startup: 4, active: 12, r: 'f',
+  ctl: (p, t) => (t <= 3 ? { vx: 0 } : t <= 16 ? { vx: p.f * 780 } : null),
+  shape: (p, R) => circ(frontX(p, R * 0.4), p.y - R * 0.6, R * 1.1), hit: H(11, 300, 10, 40),
+});
+// 和色・空中: 真上を蹴る
+STRONG.tJa = melee({
+  style: 'kickup', total: 36, startup: 6, active: 8, r: 'f',
+  shape: (p, R) => circ(p.x + p.f * R * 0.1, p.y - p.bh - R * 0.7, R * 1.15), hit: H(11, 330, 12, 85),
+});
+
 // 強攻撃を始める(3番目に多い色のなかまで、技がきまる)
 function startStrong(p) {
   const col = p.colSt;
@@ -901,14 +1059,92 @@ function animOf(a) {
 function startAttack(p, special) {
   const air = !p.g;
   if (special && air) {
-    if (p.airSp) return false; // 空中必殺は、着地するまで1回だけ
-    p.airSp = true;
+    const max = p.colSp === 11 ? 2 : 1; // 空中必殺は、着地するまで1回だけ(桃色は2回)
+    if (p.airSp >= max) return false;   // false は 0回 と同じあつかい
+    p.airSp = (p.airSp || 0) + 1;
   }
   const col = special ? p.colSp : p.colNm;
   let key = COLOR_KEYS[col] + (special ? 's' : 'n') + (air ? 'a' : 'g');
   if (key === 'csg' && p.buff > 0) key = 'csg2'; // 強化中の水色の地上必殺は、上昇する突進技
   p.atk = { mv: MOVES[key], t: 0, hit: [], col, key, d: {}, end: 0 };
   return true;
+}
+
+// ---------- 場に残るもの(タネ・根っこ・ガス・星) ----------
+// r.hz の中身。k: 'seed'=タネ 'root'=根っこ 'gas'=ガス 'star'=星
+const HZ_KIND = { seed: 0, root: 1, gas: 2, star: 3 };
+
+// 技から、場に残るものを出す
+function addHz(fx, p, o) {
+  const hz = fx.env.hz;
+  hz.push(Object.assign({ t: 0, life: 60, x: 0, y: 0, vx: 0, vy: 0, r: 20, w: 0, h: 0, dx: p.f, every: 20, col: p.atk.col, owner: p.slot, hit: {}, dmg: null }, o));
+  if (hz.length > 60) hz.shift();
+}
+
+// 根っこをはやす(ステージの上のときだけ)
+function spawnRoot(hz, owner, col, x, root) {
+  if (Math.abs(x) > STAGE.w / 2) return;
+  hz.push({ k: 'root', t: 0, life: root.life || 36, x, y: STAGE.top, vx: 0, vy: 0, r: 0, w: root.w, h: root.h, dx: 1, every: 20, col, owner, hit: {}, dmg: root.dmg });
+}
+
+function stepHazards(r, alive) {
+  const hz = r.hz || (r.hz = []);
+  const half = STAGE.w / 2;
+  r.hzT = (r.hzT || 0) + 1;
+  for (let i = hz.length - 1; i >= 0; i--) {
+    const z = hz[i];
+    z.t++;
+    z.x += z.vx * DT;
+    z.y += z.vy * DT;
+    const owner = alive.find((q) => q.slot === z.owner) || null;
+    const att = owner || { f: z.dx };
+    let dead = z.t > z.life || Math.abs(z.x) > BLAST.x + 200 || z.y > BLAST.bottom + 200 || z.y < BLAST.top - 200;
+    if (!dead && (z.k === 'seed' || z.k === 'star')) {
+      if (z.k === 'seed' && z.vy > 0 && Math.abs(z.x) <= half && z.y + z.r >= STAGE.top) {
+        // 地面におちたタネは、根っこになる
+        if (z.root) spawnRoot(hz, z.owner, z.col, z.x, z.root);
+        dead = true;
+      } else {
+        for (const q of alive) {
+          if (q.slot === z.owner || q.life !== 0 || q.inv > 0 || q.hang) continue;
+          if (!circleHitsRect(z.x, z.y, z.r, hurtRect(q))) continue;
+          if (!tryCounter(null, q, z.x, r.events)) {
+            applyHit(att, q, z.x, z.y, z.dmg, r.events, { dirX: z.dx, col: z.col });
+            if (z.k === 'seed' && z.root) spawnRoot(hz, z.owner, z.col, q.x, z.root); // 当たったところから、根っこがはえる
+          }
+          dead = true;
+          break;
+        }
+      }
+    } else if (!dead && z.k === 'root') {
+      const grow = Math.min(1, z.t / 8); // のびていく
+      const x0 = z.x - z.w / 2;
+      const x1 = z.x + z.w / 2;
+      const y0 = z.y - z.h * grow;
+      const y1 = z.y;
+      if (z.t >= 3 && z.t <= z.life - 6) {
+        for (const q of alive) {
+          if (q.slot === z.owner || q.life !== 0 || q.inv > 0 || q.hang || z.hit[q.slot]) continue;
+          const hr = hurtRect(q);
+          if (hr.x1 < x0 || hr.x0 > x1 || hr.y1 < y0 || hr.y0 > y1) continue;
+          z.hit[q.slot] = 1;
+          if (!tryCounter(null, q, z.x, r.events)) {
+            applyHit(att, q, q.x, Math.max(y0, hr.y0), z.dmg, r.events, { dirX: q.x >= z.x ? 1 : -1, col: z.col });
+          }
+        }
+      }
+    } else if (!dead && z.k === 'gas') {
+      // ガス: とどまっているあいだ、中にいる人に、少しずつダメージ(弱く、その場にとどめる)
+      for (const q of alive) {
+        if (q.slot === z.owner || q.life !== 0 || q.inv > 0 || q.hang) continue;
+        if (!circleHitsRect(z.x, z.y, z.r, hurtRect(q))) continue;
+        if (q.gasT !== undefined && r.hzT - q.gasT < z.every) continue; // ガスが重なっていても、ダメージは一定のあいだをあける
+        q.gasT = r.hzT;
+        applyHit(att, q, q.x, q.y - q.bh * 0.5, z.dmg, r.events, { carry: { vx: 0, vy: -40 }, col: z.col });
+      }
+    }
+    if (dead) hz.splice(i, 1);
+  }
 }
 
 // 弾(水の弾など)を動かして、当たったら吹っ飛ばす
@@ -1355,9 +1591,10 @@ setInterval(() => {
     const alive = present.filter((p) => p.life === 0);
     const occ = {}; // 崖ごとに、つかまっている人
     for (const p of alive) if (p.hang) occ[p.hang] = p.slot;
-    const env = { others: alive, events: r.events, projs: r.projs, occ };
+    const env = { others: alive, events: r.events, projs: r.projs, hz: (r.hz = r.hz || []), occ };
     for (const p of alive) step(p, occ, env);
     stepProjectiles(r, alive);
+    stepHazards(r, alive);
     for (const p of alive) if (p.ko) koPlayer(r, p, r.events);
 
     // 勝敗(対戦のとき、残機が残っている人が1人以下になったら終わり)
@@ -1395,6 +1632,7 @@ setInterval(() => {
           fx: p.fxAcc,
         })),
         pj: r.projs.map((b) => [Math.round(b.x), Math.round(b.y), Math.round(b.r), b.col, Math.round(b.vx), Math.round(b.vy), b.shape || 0]),
+        hz: r.hz.map((z) => [HZ_KIND[z.k], Math.round(z.x), Math.round(z.y), Math.round(z.k === 'root' ? z.w : z.r), Math.round(z.k === 'root' ? z.h : 0), z.t, z.life, Math.round(z.vx), Math.round(z.vy), z.col]),
       };
       for (const p of present) p.fxAcc = [];
       if (r.events.length) {
