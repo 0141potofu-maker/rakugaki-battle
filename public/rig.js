@@ -294,6 +294,12 @@
         case 'flip':
           if (front) return clamp(delta(part.d0, -Math.PI / 2), 2.4) * Math.sin(Math.min(1, pr / 0.45) * Math.PI);
           break;
+        case 'slide':
+          if (front) return clamp(delta(part.d0, 0), 1.6) * 0.9; // スライディング: 前の足を、まっすぐ前へ
+          break;
+        case 'kickup':
+          if (front) return clamp(delta(part.d0, -Math.PI / 2), 2.4) * punchK(pr); // 真上を蹴る: 前の足を、上へ
+          break;
         case 'kickdown':
           if (front) return clamp(delta(part.d0, Math.PI / 2), 1.5) * 0.9;
           break;
@@ -368,6 +374,9 @@
     } else if (st === 'slam') {
       ctx.translate(cx, rig.h); ctx.scale(1, 1 - 0.14 * Math.sin(Math.min(1, pose.atk * 1.6) * Math.PI)); ctx.translate(-cx, -rig.h);
     }else if (st === 'flip') {
+      const fp = Math.max(0, Math.min(1, (pose.atk - 0.1) / 0.35)); // 技の最初のほうで、1回転する
+      ctx.translate(cx, cy); ctx.rotate(-fp * Math.PI * 2); ctx.translate(-cx, -cy);
+    } else if (st === 'flip') {
       const fp = Math.max(0, Math.min(1, (pose.atk - 0.1) / 0.35)); // 技の最初のほうで、1回転する
       ctx.translate(cx, cy); ctx.rotate(-fp * Math.PI * 2); ctx.translate(-cx, -cy);
     }
