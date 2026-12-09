@@ -12,9 +12,12 @@
     { name: '水', css: '#4fc3f7', rgb: [79, 195, 247] },
     { name: '緑', css: '#3da64a', rgb: [61, 166, 74] },
     { name: '紫', css: '#8e44c8', rgb: [142, 68, 200] },
+    { name: '茶', css: '#8b5a2b', rgb: [139, 90, 43] },
+    { name: '桃', css: '#ff8fb7', rgb: [255, 143, 183] },
+    { name: '黄緑', css: '#a4d32a', rgb: [164, 211, 42] },
   ];
   // 色ごとの技のイメージ(色の割合の表示に使う)
-  const ELEMS = ['火', '水', '雷', '連続', '溜め', 'カウンター', '衝撃波', '氷', 'ツル', 'メテオ'];
+  const ELEMS = ['火', '水', '雷', '連続', '溜め', 'カウンター', '衝撃波', '氷', 'ツル', 'メテオ', '根っこ', '星', 'ガス'];
   const SIZES = [6, 14, 28];
   const SLOT_COLORS = ['#e5322d', '#2563e8', '#f5c518', '#ffffff'];
 
@@ -273,7 +276,7 @@
     const sp = order[0];
     const nm = counts[order[1]] > 0 ? order[1] : order[0];
     const st = counts[order[2]] > 0 ? order[2] : order[0]; // 強攻撃: 3番目に多い色(なければ1番目)
-    const GROUPS = ['暖色', '寒色', '暖色', '無彩色', '無彩色', '無彩色', '暖色', '寒色', '寒色', '寒色'];
+    const GROUPS = ['暖色', '寒色', '暖色', '無彩色', '無彩色', '無彩色', '暖色', '寒色', '寒色', '寒色', '和色', '和色', '和色'];
     $('dp-mv').innerHTML = `ひっさつ <b>${PALETTE[sp].name}(${ELEMS[sp]})</b> / つうじょう <b>${PALETTE[nm].name}(${ELEMS[nm]})</b> / つよ <b>${PALETTE[st].name}(${GROUPS[st]})</b>`;
     $('dp-pct').textContent = order
       .filter((i) => counts[i] > 0)
