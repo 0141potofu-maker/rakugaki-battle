@@ -878,7 +878,7 @@ Object.assign(MOVES, {
     animOf: (a, t) => (a.d.dive ? { ms: 'dive', at: t - a.d.diveT, tt: 30 } : { ms: 'up', at: Math.min(t, 28), tt: 28 }),
     ctl: (p, t) => {
       const d = p.atk.d;
-      if (d.dive) return d.landed ? { vx: 0, vy: 0 } : { vx: 0, vy: 2200 };
+      if (d.dive) return d.landed ? { vx: 0, vy: 0 } : { vx: 0, vy: 2800 };
       return t <= 6 ? { vx: 0, vy: 0 } : t <= 24 ? { vx: 0, vy: -760 } : t <= 60 ? { vx: 0, vy: 0 } : null;
     },
     act(p, t, fx) {
@@ -968,7 +968,7 @@ Object.assign(MOVES, {
   // 必殺・空中: ガスを出しながら、斜め上に上昇
   zsa: {
     style: 'dash', total: 44, lockJump: true,
-    ctl: (p, t) => (t <= 5 ? { vx: 0, vy: 0 } : t <= 26 ? { vx: p.f * 480, vy: -480 } : null),
+    ctl: (p, t) => (t <= 5 ? { vx: 0, vy: 0 } : t <= 26 ? { vx: p.f * 600, vy: -600 } : null),
     act(p, t, fx) {
       if (t >= 8 && t <= 28 && (t - 8) % 4 === 0) {
         addHz(fx, p, { k: 'gas', x: p.x, y: p.y - p.bh * 0.4, r: 60, life: 110, every: 20, dmg: GAS_HIT });
