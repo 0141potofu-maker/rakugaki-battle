@@ -878,7 +878,7 @@ Object.assign(MOVES, {
     animOf: (a, t) => (a.d.dive ? { ms: 'dive', at: t - a.d.diveT, tt: 30 } : { ms: 'up', at: Math.min(t, 28), tt: 28 }),
     ctl: (p, t) => {
       const d = p.atk.d;
-      if (d.dive) return d.landed ? { vx: 0, vy: 0 } : { vx: 0, vy: 1500 };
+      if (d.dive) return d.landed ? { vx: 0, vy: 0 } : { vx: 0, vy: 2200 };
       return t <= 6 ? { vx: 0, vy: 0 } : t <= 24 ? { vx: 0, vy: -760 } : t <= 60 ? { vx: 0, vy: 0 } : null;
     },
     act(p, t, fx) {
