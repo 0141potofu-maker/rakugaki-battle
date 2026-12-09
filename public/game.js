@@ -42,9 +42,9 @@
   let myVote = false;  // 「もういちど」を押した
   const effects = [];  // ヒットや撃墜のエフェクト
   const SLOT_COLORS = ['#e5322d', '#2563e8', '#f5c518', '#ffffff'];
-  const COLOR_NAMES = ['赤', '青', '黄', '白', '黒', '灰', '橙', '水', '緑', '紫'];
-  const HIT_COLORS = ['#e5322d', '#2563e8', '#f5c518', '#ffffff', '#777777', '#9aa0a8', '#f28a1d', '#4fc3f7', '#3da64a', '#8e44c8'];
-  const COLOR_CSS = ['#e5322d', '#2563e8', '#f5c518', '#ffffff', '#151515', '#8d939c', '#f28a1d', '#4fc3f7', '#3da64a', '#8e44c8'];
+  const COLOR_NAMES = ['赤', '青', '黄', '白', '黒', '灰', '橙', '水', '緑', '紫', '茶', '桃', '黄緑'];
+  const HIT_COLORS = ['#e5322d', '#2563e8', '#f5c518', '#ffffff', '#777777', '#9aa0a8', '#f28a1d', '#4fc3f7', '#3da64a', '#8e44c8', '#8b5a2b', '#ff8fb7', '#a4d32a'];
+  const COLOR_CSS = ['#e5322d', '#2563e8', '#f5c518', '#ffffff', '#151515', '#8d939c', '#f28a1d', '#4fc3f7', '#3da64a', '#8e44c8', '#8b5a2b', '#ff8fb7', '#a4d32a'];
   const fxList = [];   // 技の当たり判定の見た目 {sh, t}
   let projs = [];      // 飛んでいる弾 {x,y,r,c,vx,vy,t}
   let roster = []; // [{s, r}]
@@ -319,6 +319,7 @@
         for (const s of [...players.keys()]) if (!alive.has(s)) players.delete(s);
         const tn = performance.now();
         projs = (m.pj || []).map((b) => ({ x: b[0], y: b[1], r: b[2], c: b[3], vx: b[4], vy: b[5], k: b[6] || 0, t: tn }));
+        hzs = (m.hz || []).map((z) => ({ k: z[0], x: z[1], y: z[2], a: z[3], b: z[4], t: z[5], life: z[6], vx: z[7], vy: z[8], c: z[9], at: tn }));
         if (m.ev) {
           const now = performance.now();
           for (const e of m.ev) {
@@ -699,6 +700,7 @@
       if (!o.l) drawPlayer(slot, o);
     }
     drawMoveFx();
+    drawHazards();
     drawHitEffects();
 
     // ここから画面に固定して描く
@@ -709,6 +711,7 @@
 
   // 色ごとの、丸い技(火・水・雷・連続ヒット・溜め)の見た目
   function drawBlob(x, y, r, col, now) {
+    if (col >= 10) { drawBlobWa(x, y, r, col, now); return; } // 茶・桃・黄緑は、別の関数で描く
     ctx.save();
     ctx.translate(x, y);
     ctx.lineJoin = 'round';
@@ -854,6 +857,175 @@
     ctx.restore();
   }
 
+    // ---------- 和色(茶・桃・黄緑)の見た目 ----------
+  let hzs = []; // 場に残るもの(タネ・根っこ・ガス・星) {k,x,y,a,b,t,life,vx,vy,c,at}
+
+  // 丸い技(茶・桃・黄緑)
+  function drawBlobWa(x, y, r, col, now) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    if (col === 10) {
+      // 茶: 根っこ・木
+      ctx.fillStyle = 'rgba(139,90,43,0.92)';
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(196,150,90,0.95)';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(90,55,25,0.9)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+    } else if (col === 11) {
+      // 桃: ピンクの星のかがやき
+      const pul = 1 + 0.07 * Math.sin(now * 0.03 + x * 0.04);
+      ctx.fillStyle = 'rgba(255,143,183,0.9)';
+      ctx.beginPath(); ctx.arc(0, 0, r * pul, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,225,238,0.95)';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, r * pul, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 3;
+      for (let k = 0; k < 4; k++) {
+        const ang = (k * Math.PI) / 2 + Math.PI / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * r * 0.55, Math.sin(ang) * r * 0.55);
+        ctx.lineTo(Math.cos(ang) * r * 0.95, Math.sin(ang) * r * 0.95);
+        ctx.stroke();
+      }
+    } else {
+      // 黄緑: ガス
+      ctx.fillStyle = 'rgba(164,211,42,0.75)';
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(214,240,110,0.85)';
+      for (let k = 0; k < 4; k++) {
+        const ang = k * 1.6 + now * 0.004;
+        ctx.beginPath(); ctx.arc(Math.cos(ang) * r * 0.45, Math.sin(ang) * r * 0.45, r * 0.3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(90,120,20,0.8)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 根っこ(地面から、とがってはえてくる)
+  function drawRoot(x, y, w, h, t, life) {
+    const grow = Math.min(1, t / 8);
+    const fade = Math.min(1, (life - t) / 8);
+    const hh = h * grow * Math.max(0, fade);
+    if (hh < 4) return;
+    const sway = Math.sin(t * 0.5) * w * 0.15;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2, y);
+    ctx.bezierCurveTo(x - w * 0.5, y - hh * 0.4, x - w * 0.2 + sway, y - hh * 0.7, x + sway, y - hh);
+    ctx.bezierCurveTo(x + w * 0.2 + sway, y - hh * 0.65, x + w * 0.5, y - hh * 0.35, x + w / 2, y);
+    ctx.closePath();
+    ctx.fillStyle = '#8b5a2b';
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    // 木のすじ
+    ctx.strokeStyle = 'rgba(196,150,90,0.9)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.12, y - hh * 0.05);
+    ctx.quadraticCurveTo(x - w * 0.18 + sway * 0.5, y - hh * 0.5, x + sway * 0.8, y - hh * 0.9);
+    ctx.stroke();
+    // 横にのびる小さな根
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(x + s * w * 0.45, y - 2);
+      ctx.quadraticCurveTo(x + s * w * 0.9, y - hh * 0.12, x + s * w * 1.25, y - 4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ガス(ふわふわした、うす黄緑のかたまり)
+  function drawGas(x, y, r, t, life, now) {
+    const a = 0.42 * Math.min(1, t / 10) * Math.max(0, Math.min(1, (life - t) / 20));
+    if (a <= 0.01) return;
+    ctx.save();
+    for (let k = 0; k < 6; k++) {
+      const ang = k * 1.05 + now * 0.0012 * (k % 2 ? 1 : -1);
+      const rr = r * (0.55 + 0.12 * Math.sin(now * 0.004 + k));
+      ctx.fillStyle = k % 2 ? 'rgba(164,211,42,' + a + ')' : 'rgba(120,175,30,' + a + ')';
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(ang) * r * 0.42, y + Math.sin(ang) * r * 0.42, rr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(90,120,20,' + Math.min(0.5, a * 1.4) + ')';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([10, 12]);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // タネ(茶色の、しずくの形)
+  function drawSeed(x, y, r) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.25, r * 0.85, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#8b5a2b';
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(230,200,150,0.9)';
+    ctx.beginPath(); ctx.ellipse(-r * 0.3, -r * 0.25, r * 0.35, r * 0.2, -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // ピンクの星
+  function drawStar(x, y, r, now) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(now * 0.008);
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const rad = k % 2 ? r * 0.5 : r * 1.25;
+      const ang = (k * Math.PI) / 5 - Math.PI / 2;
+      if (k === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+      else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#ff8fb7';
+    ctx.fill();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.beginPath(); ctx.arc(-r * 0.15, -r * 0.2, r * 0.22, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // 場に残るものを、ぜんぶ描く
+  function drawHazards() {
+    const now = performance.now();
+    for (const z of hzs) {
+      const dt = Math.min(0.12, (now - z.at) / 1000);
+      const x = z.x + z.vx * dt;
+      const y = z.y + z.vy * dt;
+      if (z.k === 1) drawRoot(x, y, z.a, z.b, z.t, z.life);
+      else if (z.k === 2) drawGas(x, y, z.a, z.t, z.life, now);
+      else if (z.k === 0) drawSeed(x, y, z.a);
+      else drawStar(x, y, z.a, now);
+    }
+  }
+  
   // 葉っぱ(進む向きにそった、細長い形)
   function drawLeaf(x, y, r, vx, vy) {
     ctx.save();
