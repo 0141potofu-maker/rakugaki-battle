@@ -842,7 +842,7 @@ Object.assign(MOVES, {
   // ===== 茶(根っこ) =====
   // 通常・地上: タネを飛ばす。当たったら、根っこがはえる
   ung: {
-    style: 'shoot', total: 34,
+    style: 'shoot', total: 50,
     act(p, t, fx) {
       if (t === 10) {
         const R = pickR(p, 'h');
@@ -852,7 +852,7 @@ Object.assign(MOVES, {
   },
   // 通常・空中: 下にタネを飛ばす。地面から、根っこがはえる
   una: {
-    style: 'shootdown', total: 36,
+    style: 'shootdown', total: 26,
     act(p, t, fx) {
       if (t === 9) {
         const R = pickR(p, 'h');
@@ -862,7 +862,7 @@ Object.assign(MOVES, {
   },
   // 必殺・地上: 左右から、根っこがはえてくる(外がわから、中へ)
   usg: {
-    style: 'charge', total: 60,
+    style: 'charge', total: 100,
     act(p, t, fx) {
       const wave = t === 12 ? 360 : t === 20 ? 230 : t === 28 ? 100 : 0;
       if (wave) {
@@ -910,7 +910,7 @@ Object.assign(MOVES, {
   }),
   // 通常・空中: 連続ヒットの回転攻撃。最後の一撃が当たると、1%回復
   qna: {
-    style: 'spin', total: 46, lockJump: true,
+    style: 'spin', total: 60, lockJump: true,
     ctl: (p, t) => (t <= 30 ? { vx: 0, vy: 0 } : null),
     act(p, t, fx) {
       const R = pickR(p, 'hf');
@@ -921,7 +921,7 @@ Object.assign(MOVES, {
   },
   // 必殺・地上: 前にピンクの星。当たると、1%回復
   qsg: {
-    style: 'shoot', total: 44,
+    style: 'shoot', total: 50,
     act(p, t, fx) {
       if (t === 10) {
         const R = pickR(p, 'h');
