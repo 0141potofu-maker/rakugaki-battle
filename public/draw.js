@@ -737,6 +737,7 @@
     isOpen() { return !root.hidden; },
     setPreview(url) { $('dp-prev').src = url; },
     toast(text) { msg(text); },
+    setInviteLabel(t) { root.querySelector('[data-a="invite"]').textContent = t; }, // 右上のボタンの文字をかえる(テスト用)
     setRoster(list, me, canStart) {
       $('dp-roster').innerHTML = list.map((p) =>
         `<span class="dp-chip ${p.r ? 'ok' : ''}"><i style="background:${SLOT_COLORS[p.s % 4]}"></i>P${p.s + 1}${p.s === me ? '(あなた)' : ''} ${p.r ? 'OK' : 'かいてる'}</span>`
