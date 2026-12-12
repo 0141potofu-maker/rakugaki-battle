@@ -1499,7 +1499,7 @@ function botThink(p, alive) {
   }
   // こうげき(通常・強・必殺を、ランダムに)
   if (!p.atk && ai.cool === 0 && p.f === dir) {
-    if (dist < 150 && Math.abs(dy) < 140 && Math.random() < 0.2) {
+    if (dist < 150 && Math.abs(dy) < 140 && Math.random() < 0.07) {
       const rr = Math.random();
       if (rr < 0.45) inp.a = 1; else if (rr < 0.75) inp.c = 1; else inp.b = 1;
       ai.cool = 25 + Math.floor(Math.random() * 40);
