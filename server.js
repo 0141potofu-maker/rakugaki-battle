@@ -1,5 +1,6 @@
 const path = require('path');
 const http = require('http');
+const zlib = require('zlib');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 
@@ -1351,6 +1352,164 @@ function step(p, occ, env) {
   if (Math.abs(p.x) > BLAST.x || p.y > BLAST.bottom || p.y < BLAST.top) p.ko = true;
 }
 
+// ---------- コンピューター(テスト用) ----------
+// 色の番号 → RGB(絵をつくるときに使う)
+const PAL_RGB = [[229, 50, 45], [37, 99, 232], [245, 197, 24], [255, 255, 255], [21, 21, 21], [141, 147, 156], [242, 138, 29], [79, 195, 247], [61, 166, 74], [142, 68, 200], [139, 90, 43], [255, 143, 183], [164, 211, 42]];
+
+// PNG の絵をつくる(画像のライブラリを使わずに、自分でつくる)
+const CRC_TABLE = (() => {
+  const t = [];
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function pngChunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+}
+function makePng(w, h, rgba) {
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 4 + 1)] = 0; // フィルターなし
+    rgba.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4);
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; // 8ビット
+  ihdr[9] = 6; // RGBA
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', zlib.deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+// コンピューターのキャラの絵: 3つの色を、上・中・下にぬった、まるいキャラ
+function makeBotPng(w, h, cols) {
+  const px = Buffer.alloc(w * h * 4);
+  const cx = w / 2;
+  const cy = h * 0.55;
+  const rx = w * 0.45;
+  const ry = h * 0.43;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const d = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2;
+      if (d > 1) continue;
+      const i = (y * w + x) * 4;
+      const v = (y + 0.5 - (cy - ry)) / (2 * ry); // 0(上)〜1(下)
+      let rgb = PAL_RGB[v < 0.5 ? cols[0] : v < 0.8 ? cols[1] : cols[2]];
+      if (d > 0.82) rgb = [21, 21, 21]; // ふちどり
+      // 目
+      const ey = cy - ry * 0.35;
+      for (const ex of [cx - rx * 0.35, cx + rx * 0.35]) {
+        const e = Math.hypot(x + 0.5 - ex, y + 0.5 - ey);
+        if (e < Math.max(3, w * 0.07)) rgb = e < Math.max(1.6, w * 0.035) ? [21, 21, 21] : [255, 255, 255];
+      }
+      px[i] = rgb[0]; px[i + 1] = rgb[1]; px[i + 2] = rgb[2]; px[i + 3] = 255;
+    }
+  }
+  return 'data:image/png;base64,' + makePng(w, h, px).toString('base64');
+}
+
+// コンピューターの技の色を、ランダムにきめなおす(試合がはじまるたび)
+function rerollBot(r) {
+  const bot = [...r.players.values()].find((q) => q.bot);
+  if (!bot) return;
+  // 1番目・2番目・3番目の色を、ランダムにえらぶ(かたよらないように、トランプのようにまぜる)
+  const pool = [...Array(NCOLORS).keys()];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const idx = pool.slice(0, 3);
+  const cnt = [3000, 1800, 1000].map((v) => Math.round(v * (0.8 + Math.random() * 0.4)));
+  const w = 56 + Math.floor(Math.random() * 36);
+  const h = 70 + Math.floor(Math.random() * 30);
+  bot.colors = new Array(NCOLORS).fill(0);
+  idx.forEach((c, k) => { bot.colors[c] = cnt[k]; });
+  bot.rig = { w, h, body: makeBotPng(w, h, idx), hb: [4, 4, w - 8, h - 8], parts: [] };
+  bot.bw = w * SCALE;
+  bot.bh = h * SCALE;
+  bot.hb = bot.rig.hb.map((v) => v * SCALE);
+  bot.limbs = [];
+  bot.area = Math.round(w * h * 0.55);
+  applyBody(bot);
+  bot.active = true;
+  broadcast(r, artMsg(bot));
+}
+
+function addBot(r) {
+  let slot = 0;
+  while (r.players.has(slot)) slot++;
+  const bot = makePlayer(slot);
+  bot.bot = true;
+  bot.ai = { cool: 40, t: 0 };
+  r.players.set(slot, bot);
+  rerollBot(r);
+  spawn(bot, false);
+}
+
+// コンピューターの動き(ボタンをおす代わりに、p.input をきめる)
+function botThink(p, alive) {
+  const ai = p.ai;
+  const inp = { l: 0, r: 0, j: 0, a: 0, b: 0, c: 0 };
+  p.input = inp;
+  ai.t++;
+  ai.cool = Math.max(0, ai.cool - 1);
+  if (p.life !== 0 || p.stun > 0) return;
+  const half = STAGE.w / 2;
+  // 崖につかまっているとき: 少し待って、ステージにのぼる
+  if (p.hang) {
+    if (p.hangT > 25) { if (p.hang < 0) inp.r = 1; else inp.l = 1; }
+    return;
+  }
+  // ステージのそと・下にいるとき: もどる
+  if (!p.g && (Math.abs(p.x) > half - 20 || p.y > 40)) {
+    if (p.x > 0) inp.l = 1; else inp.r = 1;
+    if (p.vy > 0 && !p.airJump && ai.t % 6 === 0) inp.j = 1;
+    if (p.y > 150 && !p.airSp && ai.t % 9 === 0) inp.b = 1;
+    return;
+  }
+  const tgt = alive.filter((q) => q !== p && q.life === 0).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+  if (!tgt) return;
+  const dx = tgt.x - p.x;
+  const dy = tgt.y - p.y;
+  const dist = Math.abs(dx);
+  const dir = dx > 0 ? 1 : -1;
+  const edgeOk = (d) => Math.abs(p.x + d * 60) < half - 40; // ステージのはしからは、落ちない
+  if (!p.atk) {
+    if (dist > 110) { if (edgeOk(dir)) { if (dir > 0) inp.r = 1; else inp.l = 1; } }
+    else if (p.f !== dir) { if (dir > 0) inp.r = 1; else inp.l = 1; } // 相手のほうをむく
+    else if (dist < 45 && Math.random() < 0.06 && edgeOk(-dir)) { if (dir > 0) inp.l = 1; else inp.r = 1; } // たまに、少しさがる
+    if ((dy < -90 && Math.random() < 0.04) || Math.random() < 0.004) inp.j = 1; // 相手が上にいるとき・たまに、ジャンプ
+  }
+  // こうげき(通常・強・必殺を、ランダムに)
+  if (!p.atk && ai.cool === 0 && p.f === dir) {
+    if (dist < 150 && Math.abs(dy) < 140 && Math.random() < 0.2) {
+      const rr = Math.random();
+      if (rr < 0.45) inp.a = 1; else if (rr < 0.75) inp.c = 1; else inp.b = 1;
+      ai.cool = 25 + Math.floor(Math.random() * 40);
+    } else if (dist >= 150 && dist < 450 && Math.random() < 0.015) {
+      inp.b = 1; // 遠くから、必殺
+      ai.cool = 60;
+    }
+  }
+}
+
 // ---------- 部屋 ----------
 const rooms = new Map();
 
@@ -1380,6 +1539,7 @@ function allReady(r) {
 }
 
 function startMatch(r) {
+  if (r.cpu) rerollBot(r); // コンピューターの技の色を、ランダムにきめなおす
   r.phase = 'play';
   r.versus = r.players.size >= 2;
   r.events = [];
@@ -1395,7 +1555,7 @@ function startMatch(r) {
 // 試合終了。winner は勝った人の番号(ひきわけは -1)
 function endMatch(r, winner) {
   r.phase = 'result';
-  for (const p of r.players.values()) p.vote = false;
+  for (const p of r.players.values()) p.vote = !!p.bot; // コンピューターは、すぐに「もういちど」にしておく
   broadcast(r, { t: 'result', w: winner });
   broadcast(r, rosterMsg(r));
 }
@@ -1405,6 +1565,7 @@ function checkRematch(r) {
   if (r.phase !== 'result') return;
   const act = [...r.players.values()].filter((p) => p.active);
   if (act.length === 0 || !act.every((p) => p.vote)) return;
+  if (r.cpu) rerollBot(r); // コンピューターの技の色を、ランダムにきめなおす
   r.versus = act.length >= 2;
   r.events = [];
   r.projs = [];
@@ -1477,13 +1638,14 @@ wss.on('connection', (ws) => {
 
       let r = rooms.get(id);
       if (!r) {
-        r = { id, players: new Map(), tick: 0, phase: 'draw', versus: false, events: [], projs: [] };
+        r = { id, players: new Map(), tick: 0, phase: 'draw', versus: false, events: [], projs: [], cpu: !!m.cpu };
         rooms.set(id, r);
       }
       let slot = -1;
       for (let s = 0; s < MAX_PLAYERS; s++) {
         if (!r.players.has(s)) { slot = s; break; }
       }
+      if (r.cpu && [...r.players.values()].some((p) => !p.bot)) slot = -1; // テストの部屋は、1人だけ
       if (slot < 0) {
         send(ws, { t: 'full' });
         return ws.close();
@@ -1497,6 +1659,7 @@ wss.on('connection', (ws) => {
       for (const q of r.players.values()) {
         if (q.active && q.rig) send(ws, artMsg(q));
       }
+      if (r.cpu) addBot(r); // テストの部屋には、コンピューターを入れる
       broadcast(r, rosterMsg(r));
 
     } else if (!player) {
@@ -1556,7 +1719,7 @@ wss.on('connection', (ws) => {
   ws.on('close', () => {
     if (room && player) {
       room.players.delete(player.slot);
-      if (room.players.size === 0) {
+      if ([...room.players.values()].every((q) => q.bot)) {
         rooms.delete(room.id);
       } else {
         checkRematch(room);
@@ -1592,6 +1755,7 @@ setInterval(() => {
     const occ = {}; // 崖ごとに、つかまっている人
     for (const p of alive) if (p.hang) occ[p.hang] = p.slot;
     const env = { others: alive, events: r.events, projs: r.projs, hz: (r.hz = r.hz || []), occ };
+    for (const p of alive) if (p.bot) botThink(p, alive);
     for (const p of alive) step(p, occ, env);
     stepProjectiles(r, alive);
     stepHazards(r, alive);
