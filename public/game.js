@@ -22,12 +22,22 @@
       const id = Math.random().toString(36).slice(2, 7);
       location.href = '/r/' + id;
     };
+    // 「テスト」ボタン: コンピューターと戦う(「はじめる」ボタンと同じ見た目で、となりに出す)
+    const testBtn = $('makeRoom').cloneNode(false);
+    testBtn.id = 'testRoom';
+    testBtn.textContent = 'テスト(コンピューターと戦う)';
+    testBtn.onclick = () => {
+      const id = Math.random().toString(36).slice(2, 7);
+      location.href = '/r/' + id + '?cpu=1';
+    };
+    $('makeRoom').parentElement.insertBefore(testBtn, $('makeRoom').nextSibling);
     return;
   }
   $('game').hidden = false;
 
   // ---------- 状態 ----------
   const room = match[1].toLowerCase();
+  const CPU = /[?&]cpu=1/.test(location.search); // テスト(コンピューターと戦う)の部屋
   const INK = '#151515';
   const DEF = { w: 56, h: 84 }; // 絵が届くまでの仮の大きさ
 
@@ -251,7 +261,7 @@
       DrawPad.open('draw');
     },
     onStart() { sendRaw({ t: 'start' }); },
-    onInvite() { invite(); },
+    onInvite() { if (CPU) location.href = '/'; else invite(); },
   });
 
   // ---------- 通信 ----------
@@ -267,7 +277,7 @@
 
     sock.onopen = () => {
       sentInput = '';
-      sock.send(JSON.stringify({ t: 'join', room }));
+      sock.send(JSON.stringify({ t: 'join', room, cpu: CPU }));
     };
 
     sock.onmessage = (e) => {
@@ -1342,7 +1352,21 @@
     draw();
     requestAnimationFrame(frame);
   }
-
+  
+  // テスト(コンピューターと戦う)のとき: 「招待」ボタンを、「はじめの画面へ」にする
+  if (CPU) {
+    const goHome = () => { location.href = '/'; };
+    $('invite').textContent = 'はじめの画面へ';
+    $('invite').onclick = goHome;
+    if (DrawPad.setInviteLabel) DrawPad.setInviteLabel('はじめの画面へ');
+    // 試合のあとの画面にも
+    const homeBtn = document.createElement('button');
+    homeBtn.className = 'btn';
+    homeBtn.textContent = 'はじめの画面へ';
+    homeBtn.onclick = goHome;
+    rs.querySelector('.rs-box').appendChild(homeBtn);
+  }
+  
   connect();
   requestAnimationFrame(frame);
 })();
