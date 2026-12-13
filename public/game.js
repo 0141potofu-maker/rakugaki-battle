@@ -198,6 +198,7 @@
   document.body.appendChild(rs);
   $('rs-btn').onclick = () => {
     myVote = true;
+    if (CPU) sendBotArt();
     sendRaw({ t: 'rematch' });
     updateResult();
   };
@@ -260,7 +261,7 @@
       sendRaw({ t: 'redraw' });
       DrawPad.open('draw');
     },
-    onStart() { sendRaw({ t: 'start' }); },
+    onStart() { if (CPU) sendBotArt(); sendRaw({ t: 'start' }); },
     onInvite() { if (CPU) location.href = '/'; else invite(); },
   });
 
@@ -1351,6 +1352,14 @@
     updateCamera(dt);
     draw();
     requestAnimationFrame(frame);
+  }
+  
+    // テストの部屋: つぎの試合で、コンピューターが使うキャラを、サーバーに送る
+  // 半分は、保存したキャラからランダムに1体。もう半分は、おまかせの色のキャラ(「なし」を送る)
+  function sendBotArt() {
+    const e = Math.random() < 0.5 && DrawPad.randomSaved ? DrawPad.randomSaved() : null;
+    if (e) sendRaw({ t: 'botart', rig: e.rig, area: e.area, c: e.c });
+    else sendRaw({ t: 'botart' });
   }
   
   // テスト(コンピューターと戦う)のとき: 「招待」ボタンを、「はじめの画面へ」にする
