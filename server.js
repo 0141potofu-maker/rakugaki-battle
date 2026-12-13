@@ -1429,6 +1429,23 @@ function makeBotPng(w, h, cols) {
 function rerollBot(r) {
   const bot = [...r.players.values()].find((q) => q.bot);
   if (!bot) return;
+    // 保存したキャラが、とどいているとき: そのキャラ(絵も、色も、手足も)を、そのまま使う
+  const sv = r.botArt;
+  r.botArt = null;
+  if (sv) {
+    bot.colors = [];
+    for (let k = 0; k < NCOLORS; k++) bot.colors.push(clampInt(sv.c[k], 65536));
+    bot.rig = sv.rig;
+    bot.bw = sv.rig.w * SCALE;
+    bot.bh = sv.rig.h * SCALE;
+    bot.hb = sv.rig.hb.map((v) => v * SCALE);
+    bot.limbs = sv.rig.parts.map((p) => ({ k: p.k, a: p.a }));
+    bot.area = sv.area;
+    applyBody(bot);
+    bot.active = true;
+    broadcast(r, artMsg(bot));
+    return;
+  }
   // 1番目・2番目・3番目の色を、ランダムにえらぶ(かたよらないように、トランプのようにまぜる)
   const pool = [...Array(NCOLORS).keys()];
   for (let i = pool.length - 1; i > 0; i--) {
@@ -1694,6 +1711,13 @@ wss.on('connection', (ws) => {
         broadcast(room, rosterMsg(room));
       }
 
+    } else if (m.t === 'botart') {
+      // テストの部屋: つぎの試合で、コンピューターが使うキャラ(保存したキャラからランダム)。なければ、おまかせの色
+      if (room.cpu) {
+        const rig = m.rig ? cleanRig(m.rig) : null;
+        room.botArt = rig ? { rig, area: clampInt(m.area, 65536), c: Array.isArray(m.c) ? m.c : [] } : null;
+      }
+      
     } else if (m.t === 'redraw') {
       // 試合が始まる前なら、描き直せる
       if (room.phase === 'draw' && player.active) {
