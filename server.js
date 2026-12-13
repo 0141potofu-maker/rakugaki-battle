@@ -1520,10 +1520,10 @@ function botThink(p, alive) {
     if (dist < 150 && Math.abs(dy) < 140 && Math.random() < 0.07) {
       const rr = Math.random();
       if (rr < 0.45) inp.a = 1; else if (rr < 0.75) inp.c = 1; else inp.b = 1;
-      ai.cool = 25 + Math.floor(Math.random() * 40);
+      ai.cool = 5 + Math.floor(Math.random() * 40);
     } else if (dist >= 150 && dist < 450 && Math.random() < 0.015) {
       inp.b = 1; // 遠くから、必殺
-      ai.cool = 60;
+      ai.cool = 30;
     }
   }
 }
