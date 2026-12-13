@@ -1454,8 +1454,9 @@ function rerollBot(r) {
   }
   const idx = pool.slice(0, 3);
   const cnt = [3000, 1800, 1000].map((v) => Math.round(v * (0.8 + Math.random() * 0.4)));
-  const w = 56 + Math.floor(Math.random() * 36);
-  const h = 70 + Math.floor(Math.random() * 30);
+  const big = 1.5 + Math.random() * 0.5; // 大きさは、1.5〜2倍
+  const w = Math.round((56 + Math.floor(Math.random() * 36)) * big);
+  const h = Math.round((70 + Math.floor(Math.random() * 30)) * big);
   bot.colors = new Array(NCOLORS).fill(0);
   idx.forEach((c, k) => { bot.colors[c] = cnt[k]; });
   bot.rig = { w, h, body: makeBotPng(w, h, idx), hb: [4, 4, w - 8, h - 8], parts: [] };
